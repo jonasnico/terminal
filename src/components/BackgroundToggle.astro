@@ -1,0 +1,144 @@
+---
+---
+
+<div class="bg-glitch-layer" data-bg-glitch-layer hidden aria-hidden="true">
+  <canvas class="bg-glitch-canvas" data-bg-glitch-canvas></canvas>
+  <div class="bg-glitch-vignette"></div>
+</div>
+
+<button
+  type="button"
+  class="toggle-button"
+  data-bg-toggle
+  aria-label="Toggle background effect"
+  aria-pressed="false"
+  title="Toggle background effect"
+>
+  <span data-bg-toggle-icon aria-hidden="true">◯</span>
+</button>
+
+<script>
+  import { mountLetterGlitch } from "../lib/letter-glitch";
+
+  const STORAGE_KEY = "backgroundGlitch";
+
+  function readEnabled(): boolean {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  function writeEnabled(enabled: boolean): void {
+    try {
+      localStorage.setItem(STORAGE_KEY, String(enabled));
+    } catch {
+      // Ignore storage write failures.
+    }
+  }
+
+  function initBackgroundToggle() {
+    const button = document.querySelector<HTMLButtonElement>("[data-bg-toggle]");
+    const icon = document.querySelector<HTMLElement>("[data-bg-toggle-icon]");
+    const layer = document.querySelector<HTMLElement>("[data-bg-glitch-layer]");
+    const canvas = document.querySelector<HTMLCanvasElement>("[data-bg-glitch-canvas]");
+
+    if (!button || !icon || !layer || !canvas) return;
+    if (button.dataset.initialized === "true") return;
+    button.dataset.initialized = "true";
+
+    let isEnabled = readEnabled();
+    let unmountGlitch: (() => void) | null = null;
+
+    const sync = () => {
+      button.setAttribute("aria-pressed", String(isEnabled));
+      icon.textContent = isEnabled ? "◉" : "◯";
+      layer.hidden = !isEnabled;
+
+      if (isEnabled && !unmountGlitch) {
+        unmountGlitch = mountLetterGlitch(canvas, {
+          glitchSpeed: 50,
+          smooth: true,
+        });
+      } else if (!isEnabled && unmountGlitch) {
+        unmountGlitch();
+        unmountGlitch = null;
+      }
+    };
+
+    button.addEventListener("click", () => {
+      isEnabled = !isEnabled;
+      writeEnabled(isEnabled);
+      sync();
+    });
+
+    sync();
+  }
+
+  initBackgroundToggle();
+  document.addEventListener("astro:page-load", initBackgroundToggle);
+</script>
+
+<style>
+  .bg-glitch-layer {
+    position: fixed;
+    inset: 0;
+    background-color: transparent;
+    overflow: hidden;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.15;
+  }
+
+  .bg-glitch-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .bg-glitch-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      circle,
+      rgba(0, 0, 0, 0.8) 0%,
+      rgba(0, 0, 0, 0) 60%
+    );
+  }
+
+  .toggle-button {
+    background: transparent;
+    border: 1px solid var(--theme-border);
+    color: var(--theme-text);
+    padding: 8px 16px;
+    font-family: var(--font-family-mono);
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+      color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      transform 120ms var(--ease-out);
+    min-width: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toggle-button:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .toggle-button:hover {
+      border-color: var(--theme-focused-foreground);
+      color: var(--theme-focused-foreground);
+    }
+  }
+
+  .toggle-button:focus-visible {
+    outline: 2px solid var(--theme-focused-foreground);
+    outline-offset: 2px;
+  }
+</style>

@@ -1,16 +1,13 @@
 ---
 interface Props {
   src?: string;
+  alt?: string;
   href?: string;
   target?: string;
-  style?: any;
 }
 
-const { src, style: propStyle, href, target } = Astro.props;
-
-const backgroundStyle = src ? { backgroundImage: `url(${src})` } : {};
-const combinedStyle = { ...propStyle, ...backgroundStyle };
-
+const { src, alt = "", href, target } = Astro.props;
+const rel = target === "_blank" ? "noopener noreferrer" : undefined;
 const hasChildren = Astro.slots.has("default");
 ---
 
@@ -20,17 +17,17 @@ const hasChildren = Astro.slots.has("default");
       {href ? (
         <a
           class:list={["avatar-root", { "avatar-placeholder": !src }]}
-          style={combinedStyle}
           href={href}
           target={target}
-          tabindex="0"
-          role="link"
-        />
+          rel={rel}
+          aria-label={alt || undefined}
+        >
+          {src && <img src={src} alt={alt} class="avatar-img" loading="lazy" />}
+        </a>
       ) : (
-        <figure
-          class:list={["avatar-root", { "avatar-placeholder": !src }]}
-          style={combinedStyle}
-        />
+        <figure class:list={["avatar-root", { "avatar-placeholder": !src }]}>
+          {src && <img src={src} alt={alt} class="avatar-img" loading="lazy" />}
+        </figure>
       )}
       <span class="avatar-right">
         <slot />
@@ -39,138 +36,63 @@ const hasChildren = Astro.slots.has("default");
   ) : href ? (
     <a
       class:list={["avatar-root", { "avatar-placeholder": !src }]}
-      style={combinedStyle}
       href={href}
       target={target}
-      tabindex="0"
-      role="link"
-    />
+      rel={rel}
+      aria-label={alt || undefined}
+    >
+      {src && <img src={src} alt={alt} class="avatar-img" loading="lazy" />}
+    </a>
   ) : (
-    <figure
-      class:list={["avatar-root", { "avatar-placeholder": !src }]}
-      style={combinedStyle}
-    />
+    <figure class:list={["avatar-root", { "avatar-placeholder": !src }]}>
+      {src && <img src={src} alt={alt} class="avatar-img" loading="lazy" />}
+    </figure>
   )
 }
 
-<style lang="scss">
+<style>
   .avatar-parent {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
   }
 
+  .avatar-root {
+    display: inline-block;
+    width: 4ch;
+    height: calc(var(--font-size) * var(--theme-line-height-base) * 2);
+    vertical-align: bottom;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    background: transparent;
+  }
+
   .avatar-placeholder {
     background: var(--theme-border);
-    display: inline-block;
-    width: 4ch;
-    height: calc(var(--font-size) * var(--theme-line-height-base) * 2);
-    vertical-align: bottom;
-    flex-shrink: 0;
-    position: relative;
-
-    &:hover {
-      &::before {
-        content: "";
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        position: absolute;
-        pointer-events: none;
-        opacity: 0.5;
-        background: var(--theme-focused-foreground);
-      }
-    }
   }
 
-  .avatar-root {
-    background: unset;
-    background-size: cover;
-    background-position: 50% 50%;
-    background-repeat: no-repeat;
-    display: inline-block;
-    width: 4ch;
-    height: calc(var(--font-size) * var(--theme-line-height-base) * 2);
-    vertical-align: bottom;
-    flex-shrink: 0;
-    position: relative;
-
-    &:hover {
-      background: unset;
-      background-size: cover;
-      background-position: 50% 50%;
-      background-repeat: no-repeat;
-      &::before {
-        content: "";
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        position: absolute;
-        pointer-events: none;
-        opacity: 0.5;
-        background: var(--theme-focused-foreground);
-      }
-    }
+  .avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
-  a {
-    &.avatar-root {
-      background: unset;
-      background-size: cover;
-      background-position: 50% 50%;
-      background-repeat: no-repeat;
-      display: inline-block;
-      width: 4ch;
-      height: calc(var(--font-size) * var(--theme-line-height-base) * 2);
-      vertical-align: bottom;
-      flex-shrink: 0;
-      position: relative;
-
-      &:hover {
-        background: unset;
-        background-size: cover;
-        background-position: 50% 50%;
-        background-repeat: no-repeat;
-        &::before {
-          content: "";
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          position: absolute;
-          pointer-events: none;
-          opacity: 0.5;
-          background: var(--theme-focused-foreground);
-        }
-      }
-
-      &:focus {
-        background: unset;
-        background-size: cover;
-        background-position: 50% 50%;
-        background-repeat: no-repeat;
-        outline: 0;
-
-        &::before {
-          content: "";
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          position: absolute;
-          pointer-events: none;
-          opacity: 0.5;
-          background: var(--theme-focused-foreground);
-        }
-      }
+  @media (hover: hover) and (pointer: fine) {
+    .avatar-root:hover::before {
+      content: "";
+      inset: 0;
+      position: absolute;
+      pointer-events: none;
+      opacity: 0.35;
+      background: var(--theme-focused-foreground);
     }
   }
 
   .avatar-right {
     min-width: 10%;
     width: 100%;
-    background: var(--theme-foreground);
+    background: var(--theme-surface);
   }
 </style>

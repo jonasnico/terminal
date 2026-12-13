@@ -1,51 +1,143 @@
 ---
 import Card from "./Card.astro";
-import MatrixLoader from "./MatrixLoader.tsx";
 import Button from "./Button.astro";
+
+interface Props {
+  titleId?: string;
+}
+
+const { titleId = "matrix-modal-title" } = Astro.props;
 ---
 
-<div class="modal-matrix-modes">
-  <Card title="MATRIX MODES">
-    <Card title="KATAKANA DEFAULT">
-      <MatrixLoader client:load rows={32} mode="katakana" />
-    </Card>
-    <Card title="GREEK LTR">
-      <MatrixLoader
-        client:load
-        direction="left-to-right"
-        rows={8}
-        mode="greek"
-      />
-    </Card>
-    <br />
-    <br />
-    <Button>Close</Button>
+<div class="modal-matrix-modes" data-matrix-modal-content>
+  <h1 id={titleId} class="modal-heading">MATRIX MODES</h1>
+
+  <Card title="KATAKANA DEFAULT">
+    <div class="matrix-container">
+      <canvas
+        class="matrix-canvas"
+        data-matrix-loader
+        data-rows="20"
+        data-mode="katakana"
+        data-direction="top-to-bottom"
+        aria-hidden="true"
+      ></canvas>
+    </div>
   </Card>
+
+  <Card title="GREEK LTR">
+    <div class="matrix-container">
+      <canvas
+        class="matrix-canvas"
+        data-matrix-loader
+        data-rows="8"
+        data-mode="greek"
+        data-direction="left-to-right"
+        aria-hidden="true"
+      ></canvas>
+    </div>
+  </Card>
+
+  <form method="dialog" class="modal-actions">
+    <Button type="submit" autofocus>Close</Button>
+  </form>
 </div>
 
-<style lang="scss">
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(88px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0px);
+<script>
+  import { mountMatrixLoader } from "../lib/matrix-loader";
+
+  function initMatrixModals() {
+    const containers = document.querySelectorAll<HTMLElement>("[data-matrix-modal-content]");
+
+    for (const container of containers) {
+      if (container.dataset.initialized === "true") continue;
+      container.dataset.initialized = "true";
+
+      const dialog = container.closest("dialog");
+      const canvases = Array.from(
+        container.querySelectorAll<HTMLCanvasElement>("[data-matrix-loader]")
+      );
+      if (!dialog || canvases.length === 0) continue;
+
+      let cleanups: (() => void)[] = [];
+
+      const startAll = () => {
+        if (cleanups.length > 0) return;
+        cleanups = canvases.map((canvas) =>
+          mountMatrixLoader(canvas, {
+            rows: Number(canvas.dataset.rows || 20),
+            mode: canvas.dataset.mode === "katakana" ? "katakana" : "greek",
+            direction:
+              canvas.dataset.direction === "left-to-right"
+                ? "left-to-right"
+                : "top-to-bottom",
+          })
+        );
+      };
+
+      const stopAll = () => {
+        cleanups.forEach((fn) => fn());
+        cleanups = [];
+      };
+
+      const observer = new MutationObserver(() => {
+        if (dialog.open) {
+          startAll();
+        } else {
+          stopAll();
+        }
+      });
+
+      observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+      dialog.addEventListener("close", stopAll);
+
+      if (dialog.open) {
+        startAll();
+      }
     }
   }
 
+  initMatrixModals();
+  document.addEventListener("astro:page-load", initMatrixModals);
+</script>
+
+<style>
   .modal-matrix-modes {
-    animation: fadeIn 0.3s ease-out;
     background: var(--theme-background-modal);
+    border: 1px solid var(--theme-border);
     box-shadow: 0 0 0 1ch var(--theme-border-subdued);
     display: block;
     font-weight: 400;
     margin: 0 auto;
-    max-width: 64ch;
-    padding: calc(var(--font-size) * var(--theme-line-height-base)) 2ch
-      calc(var(--font-size) * var(--theme-line-height-base)) 2ch;
+    padding: calc(var(--font-size) * var(--theme-line-height-base)) 2ch;
     user-select: none;
     width: 100%;
+  }
+
+  .modal-heading {
+    font-family: var(--font-family-mono);
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--theme-text);
+    margin-bottom: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  .matrix-container {
+    width: 100%;
+    height: auto;
+    position: relative;
+  }
+
+  .matrix-canvas {
+    display: block;
+    width: 100%;
+    background: transparent;
+  }
+
+  .modal-actions {
+    margin-top: 1.5rem;
+    display: flex;
+    justify-content: flex-end;
   }
 </style>

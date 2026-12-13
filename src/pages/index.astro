@@ -1,4 +1,5 @@
 ---
+import { execFileSync } from "node:child_process";
 import Layout from "../layouts/Layout.astro";
 import Card from "../components/Card.astro";
 import Grid from "../components/Grid.astro";
@@ -6,21 +7,30 @@ import Row from "../components/Row.astro";
 import Button from "../components/Button.astro";
 import Modal from "../components/Modal.astro";
 import ModalMatrixModes from "../components/ModalMatrixModes.astro";
-import Terminal from "../components/Terminal.tsx";
-import { execa } from "execa";
+import Terminal from "../components/Terminal.astro";
 
 const base = import.meta.env.BASE_URL;
-const { stdout: commitInfo } = await execa("git", [
-  "log",
-  "-1",
-  "--pretty=%s|%cd",
-  "--date=short",
-]);
-const [commitMessage, commitDate] = commitInfo.split("|");
-const commitTime = new Date().toLocaleTimeString("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+
+let commitMessage = "Unavailable";
+let commitTimestamp = "";
+let branchName = "main";
+
+try {
+  const commitInfo = execFileSync(
+    "git",
+    ["log", "-1", "--format=%s|%cd", "--date=format:%Y-%m-%d %H:%M"],
+    { encoding: "utf8" }
+  ).trim();
+  const [message, date] = commitInfo.split("|");
+  commitMessage = message || commitMessage;
+  commitTimestamp = date || "";
+  branchName =
+    execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+      encoding: "utf8",
+    }).trim() || branchName;
+} catch {
+  // Keep fallback metadata when git history is unavailable.
+}
 ---
 
 <Layout title="Terminal by Jonas" description="Terminally ill, terminal thrill">
@@ -36,11 +46,9 @@ const commitTime = new Date().toLocaleTimeString("en-US", {
     </Row>
   </Grid>
 
-  <br />
-
-  <Terminal client:load base={base} />
-
-  <br />
+  <div class="section-spacer">
+    <Terminal base={base} />
+  </div>
 
   <Card title="Latest Activity">
     <Grid>
@@ -48,51 +56,34 @@ const commitTime = new Date().toLocaleTimeString("en-US", {
         <span class="text-primary">$ git log -1</span>
       </Row>
       <Row>
-        Branch: <span class="text-focused">main</span>
+        Branch:&nbsp;<span class="text-focused">{branchName}</span>
       </Row>
       <Row>
-        Latest commit: <span class="text-muted">"{commitMessage}"</span>
+        Latest commit:&nbsp;<span class="text-muted">"{commitMessage}"</span>
       </Row>
-      <Row>
-        <span class="text-muted">{commitDate} {commitTime}</span>
-      </Row>
+      {
+        commitTimestamp && (
+          <Row>
+            <span class="text-muted">{commitTimestamp}</span>
+          </Row>
+        )
+      }
     </Grid>
   </Card>
 
   <Card title="Matrix">
-    <Button id="open-modal-button">Engage</Button>
+    <Button command="show-modal" commandfor="matrix-modal">Engage</Button>
   </Card>
 
-  <Modal>
-    <ModalMatrixModes />
+  <Modal id="matrix-modal" labelledBy="matrix-modal-title">
+    <ModalMatrixModes titleId="matrix-modal-title" />
   </Modal>
 </Layout>
 
-<script>
-  const openModalButton = document.getElementById("open-modal-button");
-  const modalBackdrop = document.getElementById("modal-backdrop");
-
-  if (openModalButton && modalBackdrop) {
-    openModalButton.addEventListener("click", () => {
-      modalBackdrop.classList.add("is-open");
-    });
-
-    modalBackdrop.addEventListener("click", (event) => {
-      if (event.target === modalBackdrop) {
-        modalBackdrop.classList.remove("is-open");
-      }
-    });
-
-    const closeButton = modalBackdrop.querySelector("button");
-    if (closeButton) {
-      closeButton.addEventListener("click", () => {
-        modalBackdrop.classList.remove("is-open");
-      });
-    }
-  }
-</script>
-
 <style>
+  .section-spacer {
+    margin: 1.5rem 0;
+  }
   .text-focused {
     color: var(--theme-focused-foreground);
   }

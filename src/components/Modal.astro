@@ -1,41 +1,133 @@
 ---
+interface Props {
+  id: string;
+  labelledBy?: string;
+  label?: string;
+}
 
+const { id, labelledBy, label } = Astro.props;
 ---
 
-<div id="modal-backdrop" class="modal-backdrop">
-  <div id="modal-content" class="modal-content">
-    <slot />
-  </div>
-</div>
+<dialog
+  id={id}
+  class="modal-dialog"
+  closedby="any"
+  aria-labelledby={labelledBy}
+  aria-label={!labelledBy ? label : undefined}
+  data-modal-dialog
+>
+  <slot />
+</dialog>
+
+<script>
+  function initModals() {
+    // Fallback for browsers without native Invoker Commands (`command`/`commandfor`).
+    if (!("commandForElement" in HTMLButtonElement.prototype)) {
+      document.querySelectorAll<HTMLButtonElement>("button[command][commandfor]").forEach((btn) => {
+        if (btn.dataset.commandFallback === "true") return;
+        btn.dataset.commandFallback = "true";
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("commandfor");
+          const command = btn.getAttribute("command");
+          const target = targetId ? document.getElementById(targetId) : null;
+          if (!(target instanceof HTMLDialogElement)) return;
+          if (command === "show-modal" && !target.open) {
+            target.showModal();
+          } else if (command === "close" && target.open) {
+            target.close();
+          }
+        });
+      });
+    }
+
+    // Fallback for browsers without native `closedby="any"` light dismiss.
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutside = (event: PointerEvent, dialog: HTMLDialogElement) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        );
+      };
+
+      document.querySelectorAll<HTMLDialogElement>('dialog[closedby="any"]').forEach((dialog) => {
+        if (dialog.dataset.lightDismissFallback === "true") return;
+        dialog.dataset.lightDismissFallback = "true";
+
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", (event) => {
+          pressedOutside = isOutside(event, dialog);
+        });
+        dialog.addEventListener("pointerup", (event) => {
+          if (pressedOutside && isOutside(event, dialog)) {
+            dialog.close();
+          }
+          pressedOutside = false;
+        });
+      });
+    }
+  }
+
+  initModals();
+  document.addEventListener("astro:page-load", initModals);
+</script>
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
+  .modal-dialog {
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--theme-text);
+    max-width: min(64ch, 90vw);
+    max-height: 85vh;
     width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-    visibility: hidden;
+    overflow: auto;
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 220ms var(--ease-out),
+      overlay 220ms var(--ease-out) allow-discrete,
+      display 220ms var(--ease-out) allow-discrete;
+  }
+
+  .modal-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  .modal-dialog[open] {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  @starting-style {
+    .modal-dialog[open] {
+      opacity: 0;
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+
+  .modal-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+    overscroll-behavior: contain;
     opacity: 0;
     transition:
-      visibility 0s 0.3s,
-      opacity 0.3s;
+      opacity 220ms var(--ease-out),
+      overlay 220ms var(--ease-out) allow-discrete,
+      display 220ms var(--ease-out) allow-discrete;
   }
 
-  .modal-backdrop.is-open {
-    visibility: visible;
+  .modal-dialog[open]::backdrop {
     opacity: 1;
-    transition: opacity 0.3s;
   }
 
-  .modal-content {
-    max-width: 80vw;
-    max-height: 80vh;
-    overflow: auto;
+  @starting-style {
+    .modal-dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 </style>

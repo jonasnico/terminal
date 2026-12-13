@@ -1,6 +1,6 @@
 ---
 interface BreadCrumbsItem {
-  url?: string;
+  url: string;
   name: string;
 }
 
@@ -11,62 +11,103 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<nav aria-label="breadcrumb" class="breadcrumbs-root">
-  {
-    items.map((item, index) => (
-      <span class="breadcrumbs-line">
-        <a
-          class="breadcrumbs-link"
-          href={item.url}
-          target="_blank"
-          tabindex="0"
-          role="link"
-        >
-          {item.name}
-        </a>
-        {index < items.length - 1 && (
-          <span class="breadcrumbs-symbol"> ❯ </span>
-        )}
-      </span>
-    ))
-  }
+<nav aria-label="Breadcrumbs" class="breadcrumbs">
+  <ol class="breadcrumbs-list">
+    {
+      items.map((item, index) => {
+        const isCurrent = index === items.length - 1;
+        return (
+          <li class="breadcrumbs-item">
+            <a
+              class="breadcrumbs-link"
+              href={item.url}
+              aria-current={isCurrent ? "page" : undefined}
+            >
+              {item.name}
+            </a>
+          </li>
+        );
+      })
+    }
+  </ol>
 </nav>
 
-<style lang="scss">
-  .breadcrumbs-root {
+<style>
+  .breadcrumbs {
     display: inline-block;
   }
 
-  .breadcrumbs-line {
-    display: inline-block;
+  .breadcrumbs-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    list-style: none;
+    text-indent: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .breadcrumbs-item {
+    display: inline-flex;
+    align-items: center;
+    padding-left: 0;
     line-height: calc(var(--theme-line-height-base) * 1rem);
+
+    &::before {
+      content: none;
+    }
+
+    & + .breadcrumbs-item::before {
+      content: "❯" / "";
+      display: inline-block;
+      margin: 0 0.5ch;
+      color: var(--theme-text-muted);
+    }
   }
 
   .breadcrumbs-link {
     display: inline-block;
+    padding: 0.1rem 0.35rem;
     color: var(--theme-text);
-    outline: 0;
-    border: 0;
     text-decoration: none;
-    background: var(--theme-border);
-
-    &:hover {
-      color: var(--theme-text);
-      background: var(--theme-focused-foreground);
-    }
+    background: var(--theme-border-subdued);
+    transition:
+      color 140ms var(--ease-out),
+      background-color 140ms var(--ease-out);
 
     &:visited {
       color: var(--theme-text);
     }
 
-    &:focus {
+    &:focus-visible {
+      position: relative;
+      z-index: 1;
+      background: var(--theme-focused-foreground);
+      color: var(--theme-background);
+      outline: 2px solid var(--theme-text);
+      outline-offset: 2px;
+    }
+
+    &[aria-current="page"] {
+      font-weight: 700;
+      background: transparent;
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .breadcrumbs-link:hover {
+      color: var(--theme-background);
       background: var(--theme-focused-foreground);
     }
   }
 
-  .breadcrumbs-symbol {
-    min-width: 1ch;
-    display: inline-block;
-    margin: 0 1ch 0 1ch;
+  @media (forced-colors: active) {
+    .breadcrumbs-link[aria-current="page"] {
+      border: 1px solid CanvasText;
+      text-decoration: underline;
+    }
   }
 </style>

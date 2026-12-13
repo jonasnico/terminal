@@ -3,10 +3,13 @@ import Layout from "../../layouts/Layout.astro";
 import Card from "../../components/Card.astro";
 import Breadcrumbs from "../../components/Breadcrumbs.astro";
 import Avatar from "../../components/Avatar.astro";
+import { withBase } from "../../constants/routes";
 import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
-  const wordPosts = await getCollection("words");
+  const wordPosts = await getCollection("words", ({ data }) => {
+    return data.draft !== true;
+  });
   return wordPosts.map((post) => ({
     params: { slug: post.id },
     props: { post },
@@ -29,16 +32,20 @@ const base = import.meta.env.BASE_URL;
         <Breadcrumbs
           items={[
             {
-              name: "Blog",
-              url: `${base}/blog`,
+              name: "Words",
+              url: withBase(base, "words"),
             },
             {
               name: post.data.title,
+              url: withBase(base, `words/${post.id}`),
             },
           ]}
         />
         <div class="post-meta">
-          <Avatar src="https://github.com/jonasnico.png" />
+          <Avatar
+            src="https://github.com/jonasnico.png"
+            alt={post.data.author}
+          />
           <div class="author-info">
             <span class="author">by {post.data.author}</span>
             <span class="date"
@@ -62,7 +69,7 @@ const base = import.meta.env.BASE_URL;
       </div>
 
       <footer class="post-footer">
-        <a href={`${base}/words`} class="back-link">← Back to words</a>
+        <a href={withBase(base, "words")} class="back-link">← Back to words</a>
       </footer>
     </article>
   </Card>
@@ -85,7 +92,7 @@ const base = import.meta.env.BASE_URL;
     align-items: center;
     margin-top: 1rem;
     margin-bottom: 0.5rem;
-    font-family: var(--font-mono);
+    font-family: var(--font-family-mono);
     font-size: 0.9rem;
   }
 
@@ -111,7 +118,7 @@ const base = import.meta.env.BASE_URL;
   .tag {
     color: var(--theme-text-muted);
     font-size: 0.8rem;
-    font-family: var(--font-mono);
+    font-family: var(--font-family-mono);
   }
 
   .post-content {
@@ -147,7 +154,7 @@ const base = import.meta.env.BASE_URL;
     background: var(--theme-border-subdued);
     padding: 0.2rem 0.4rem;
     border-radius: 4px;
-    font-family: var(--font-mono);
+    font-family: var(--font-family-mono);
     color: var(--theme-text);
     font-size: 0.9em;
   }
@@ -210,7 +217,7 @@ const base = import.meta.env.BASE_URL;
   .back-link {
     color: var(--theme-accent);
     text-decoration: none;
-    font-family: var(--font-mono);
+    font-family: var(--font-family-mono);
   }
 
   .back-link:hover {

@@ -11,19 +11,32 @@ const themeOptions = THEME_OPTIONS;
 
 <div class:list={["theme-switcher-dropdown", className]} data-theme-switcher>
   <button
+    type="button"
     class="theme-switcher-button"
     data-theme-button
     aria-label="Select theme"
+    aria-haspopup="listbox"
     aria-expanded="false"
     aria-controls="theme-options"
   >
-    <span data-theme-label>Teal Terminal</span> ▼
+    <span data-theme-label>Teal Terminal</span>
+    <span aria-hidden="true">▼</span>
   </button>
 
-  <div id="theme-options" class="theme-dropdown" data-theme-dropdown style="display: none;">
+  <div
+    id="theme-options"
+    class="theme-dropdown"
+    role="listbox"
+    aria-label="Theme options"
+    data-theme-dropdown
+    hidden
+  >
     {
       themeOptions.map((theme) => (
         <button
+          type="button"
+          role="option"
+          aria-selected="false"
           class="theme-option"
           data-theme-option={theme.value}
           data-theme-label={theme.label}
@@ -36,85 +49,115 @@ const themeOptions = THEME_OPTIONS;
 </div>
 
 <script>
-  import { DEFAULT_THEME } from "../constants/themes";
+  import { DEFAULT_THEME, getThemeScheme } from "../constants/themes";
+
+  function readStorage(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Ignore storage write failures.
+    }
+  }
 
   function initThemeSwitcher() {
-    const switcher = document.querySelector("[data-theme-switcher]");
-    const button = document.querySelector("[data-theme-button]");
-    const dropdown = document.querySelector("[data-theme-dropdown]");
-    const label = document.querySelector("[data-theme-label]");
-    const options = document.querySelectorAll("[data-theme-option]");
+    const switcher = document.querySelector<HTMLElement>("[data-theme-switcher]");
+    const button = document.querySelector<HTMLButtonElement>("[data-theme-button]");
+    const dropdown = document.querySelector<HTMLElement>("[data-theme-dropdown]");
+    const label = document.querySelector<HTMLElement>("[data-theme-label]");
+    const options = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-theme-option]")
+    );
 
-    if (!switcher || !button || !dropdown || !label) return;
+    if (!switcher || !button || !dropdown || !label || options.length === 0) {
+      return;
+    }
+    if (switcher.dataset.initialized === "true") return;
+    switcher.dataset.initialized = "true";
 
     let isOpen = false;
     let currentTheme: string = DEFAULT_THEME;
 
-    const availableThemes = Array.from(options).map((option) => ({
+    const availableThemes = options.map((option) => ({
       value: option.getAttribute("data-theme-option") || "",
       label: option.getAttribute("data-theme-label") || "",
     }));
 
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme && availableThemes.find((t) => t.value === savedTheme)) {
+    const applyThemeClass = (themeValue: string) => {
       availableThemes.forEach((theme) => {
-        document.body.classList.remove(theme.value);
+        document.documentElement.classList.remove(theme.value);
       });
-      document.body.classList.add(savedTheme);
-      currentTheme = savedTheme;
-      const savedThemeOption = availableThemes.find(
-        (t) => t.value === savedTheme
-      );
-      if (savedThemeOption) {
-        label.textContent = savedThemeOption.label;
+      document.documentElement.classList.add(themeValue);
+
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) {
+        meta.setAttribute("content", getThemeScheme(themeValue));
       }
-    } else {
-      const initialTheme = availableThemes.find((theme) =>
-        document.body.classList.contains(theme.value)
+
+      window.dispatchEvent(
+        new CustomEvent("theme-change", { detail: { theme: themeValue } })
       );
+    };
+
+    const updateActiveStates = () => {
+      options.forEach((option) => {
+        const isSelected = option.getAttribute("data-theme-option") === currentTheme;
+        option.classList.toggle("active", isSelected);
+        option.setAttribute("aria-selected", String(isSelected));
+      });
+    };
+
+    const setOpen = (nextOpen: boolean) => {
+      isOpen = nextOpen;
+      dropdown.hidden = !isOpen;
+      button.setAttribute("aria-expanded", String(isOpen));
+    };
+
+    const selectTheme = (themeValue: string, themeLabel: string, closeMenu = true) => {
+      applyThemeClass(themeValue);
+      currentTheme = themeValue;
+      label.textContent = themeLabel;
+      writeStorage("theme", themeValue);
+      updateActiveStates();
+      if (closeMenu) {
+        setOpen(false);
+        button.focus();
+      }
+    };
+
+    const savedTheme = readStorage("theme");
+    const matchedSaved = availableThemes.find((t) => t.value === savedTheme);
+    if (matchedSaved) {
+      currentTheme = matchedSaved.value;
+      label.textContent = matchedSaved.label;
+      applyThemeClass(matchedSaved.value);
+    } else {
+      const initialTheme =
+        availableThemes.find((theme) =>
+          document.documentElement.classList.contains(theme.value)
+        ) ?? availableThemes.find((t) => t.value === DEFAULT_THEME);
       if (initialTheme) {
         currentTheme = initialTheme.value;
         label.textContent = initialTheme.label;
-      } else {
-        currentTheme = DEFAULT_THEME;
-        const defaultThemeOption = availableThemes.find(
-          (t) => t.value === currentTheme
-        );
-        if (defaultThemeOption) {
-          label.textContent = defaultThemeOption.label;
-        }
       }
-      localStorage.setItem("theme", currentTheme);
     }
 
-    function updateActiveStates() {
-      options.forEach((option) => {
-        const themeValue = option.getAttribute("data-theme-option");
-        option.classList.toggle("active", themeValue === currentTheme);
-      });
-    }
-
-    function toggleDropdown() {
-      isOpen = !isOpen;
-      (dropdown as HTMLElement).style.display = isOpen ? "block" : "none";
-      button!.setAttribute("aria-expanded", isOpen.toString());
-    }
-
-    function selectTheme(themeValue: string, themeLabel: string) {
-      availableThemes.forEach((theme) => {
-        document.body.classList.remove(theme.value);
-      });
-
-      document.body.classList.add(themeValue);
-      currentTheme = themeValue;
-      label!.textContent = themeLabel;
-      localStorage.setItem("theme", themeValue);
-
-      updateActiveStates();
-      toggleDropdown();
-    }
-
-    button.addEventListener("click", toggleDropdown);
+    button.addEventListener("click", () => {
+      setOpen(!isOpen);
+      if (isOpen) {
+        const activeOption =
+          options.find((opt) => opt.getAttribute("data-theme-option") === currentTheme) ??
+          options[0];
+        activeOption?.focus();
+      }
+    });
 
     options.forEach((option) => {
       option.addEventListener("click", () => {
@@ -128,26 +171,53 @@ const themeOptions = THEME_OPTIONS;
 
     document.addEventListener("click", (event) => {
       if (!switcher.contains(event.target as Node) && isOpen) {
-        toggleDropdown();
+        setOpen(false);
+      }
+    });
+
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "theme" || !event.newValue) return;
+      const match = availableThemes.find((t) => t.value === event.newValue);
+      if (match) {
+        selectTheme(match.value, match.label, false);
       }
     });
 
     switcher.addEventListener("keydown", (event) => {
-      if (event instanceof KeyboardEvent && event.key === "Escape" && isOpen) {
-        toggleDropdown();
-        (button as HTMLButtonElement).focus();
+      if (!isOpen) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setOpen(true);
+          options[0]?.focus();
+        }
+        return;
+      }
+
+      const activeIndex = options.indexOf(document.activeElement as HTMLButtonElement);
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        button.focus();
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        options[(activeIndex + 1 + options.length) % options.length]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        options[(activeIndex - 1 + options.length) % options.length]?.focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        options[0]?.focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        options[options.length - 1]?.focus();
       }
     });
 
     updateActiveStates();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initThemeSwitcher);
-  } else {
-    initThemeSwitcher();
-  }
-
+  initThemeSwitcher();
   document.addEventListener("astro:page-load", initThemeSwitcher);
 </script>
 
@@ -158,6 +228,10 @@ const themeOptions = THEME_OPTIONS;
   }
 
   .theme-switcher-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     background: transparent;
     border: 1px solid var(--theme-border);
     color: var(--theme-text);
@@ -165,14 +239,23 @@ const themeOptions = THEME_OPTIONS;
     font-family: var(--font-family-mono);
     font-size: 14px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition:
+      color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      transform 120ms var(--ease-out);
     min-width: 150px;
     text-align: left;
   }
 
-  .theme-switcher-button:hover {
-    border-color: var(--theme-focused-foreground);
-    color: var(--theme-focused-foreground);
+  .theme-switcher-button:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .theme-switcher-button:hover {
+      border-color: var(--theme-focused-foreground);
+      color: var(--theme-focused-foreground);
+    }
   }
 
   .theme-dropdown {
@@ -184,8 +267,9 @@ const themeOptions = THEME_OPTIONS;
     border: 1px solid var(--theme-border);
     border-top: none;
     z-index: 1000;
-    max-height: 200px;
+    max-height: 220px;
     overflow-y: auto;
+    transform-origin: top center;
   }
 
   .theme-option {
@@ -199,12 +283,16 @@ const themeOptions = THEME_OPTIONS;
     font-size: 14px;
     cursor: pointer;
     text-align: left;
-    transition: all 0.2s ease;
+    transition:
+      color 140ms var(--ease-out),
+      background-color 140ms var(--ease-out);
   }
 
-  .theme-option:hover {
-    background: var(--theme-surface);
-    color: var(--theme-focused-foreground);
+  @media (hover: hover) and (pointer: fine) {
+    .theme-option:hover {
+      background: var(--theme-focused-background);
+      color: var(--theme-focused-foreground);
+    }
   }
 
   .theme-option.active {

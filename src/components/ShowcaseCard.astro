@@ -49,15 +49,25 @@ const Tag = sourceHref ? "article" : "a";
     min-width: 0;
     border: 1px solid var(--theme-border);
     background-color: var(--theme-surface);
+    transition: border-color 160ms var(--ease-out);
   }
 
-  .card-link:hover,
+  @media (hover: hover) and (pointer: fine) {
+    .card-link:hover {
+      border-color: var(--theme-text);
+    }
+
+    a.card-link:hover {
+      background: var(--theme-surface);
+      color: inherit;
+    }
+  }
+
   .card-link:focus-within {
     border-color: var(--theme-text);
   }
 
-  a.card-link:hover,
-  a.card-link:focus {
+  a.card-link:focus-visible {
     background: var(--theme-surface);
     color: inherit;
   }

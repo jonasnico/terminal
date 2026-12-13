@@ -1,27 +1,52 @@
 ---
-import "../styles/global.scss";
+import "../styles/global.css";
 import ThemeSwitcherAstro from "../components/ThemeSwitcherAstro.astro";
-import BackgroundToggle from "../components/BackgroundToggle";
+import BackgroundToggle from "../components/BackgroundToggle.astro";
+import { APP_ROUTES, withBase } from "../constants/routes";
+import { DEFAULT_THEME, THEME_OPTIONS } from "../constants/themes";
 
 interface Props {
   title?: string;
   description?: string;
 }
 
-const { title = "Jonas Nicolaysen - Terminal", description = "Projects, experiments, and words by Jonas Nicolaysen, a developer from Norway." } =
-  Astro.props;
+const {
+  title = "Jonas Nicolaysen - Terminal",
+  description = "Projects, experiments, and words by Jonas Nicolaysen, a developer from Norway.",
+} = Astro.props;
 
 const base = import.meta.env.BASE_URL;
-const socialImage = new URL(`${base.replace(/\/$/, "")}/og-image.png`, Astro.site);
+const socialImage = new URL(withBase(base, "og-image.png"), Astro.site);
 const currentPath = Astro.url.pathname.replace(/\/$/, "");
 const isCurrentPage = (path: string) => currentPath === path.replace(/\/$/, "");
+
+const themeSchemes = Object.fromEntries(
+  THEME_OPTIONS.map((option) => [option.value, option.scheme])
+);
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class={DEFAULT_THEME}>
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href={`${base.replace(/\/$/, "")}/favicon.svg`} />
+    <meta name="color-scheme" content="dark" />
+    <script is:inline define:vars={{ defaultTheme: DEFAULT_THEME, themeSchemes }}>
+      try {
+        const saved = localStorage.getItem("theme");
+        const activeTheme = saved && themeSchemes[saved] ? saved : defaultTheme;
+        if (activeTheme !== defaultTheme) {
+          document.documentElement.classList.remove(defaultTheme);
+          document.documentElement.classList.add(activeTheme);
+        }
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) {
+          meta.setAttribute("content", themeSchemes[activeTheme] || "dark");
+        }
+      } catch {
+        // Storage unavailable; keep default theme.
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href={withBase(base, "favicon.svg")} />
     <link rel="canonical" href={Astro.url.href} />
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
@@ -34,26 +59,37 @@ const isCurrentPage = (path: string) => currentPath === path.replace(/\/$/, "");
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta
-      property="og:image"
-      content={socialImage.href}
-    />
-    <meta
-      name="twitter:image"
-      content={socialImage.href}
-    />
+    <meta property="og:image" content={socialImage.href} />
+    <meta property="twitter:image" content={socialImage.href} />
   </head>
-  <body class="theme-black-teal">
+  <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="container">
       <header class="header">
         <nav class="nav" aria-label="Main navigation">
-          <a href={base} class="nav-link" aria-label="Home" aria-current={isCurrentPage(base) ? "page" : undefined}>~/</a>
-          <a href={`${base}/words`} class="nav-link" aria-current={isCurrentPage(`${base}/words`) ? "page" : undefined}>words</a>
-          <a href={`${base}/stuff`} class="nav-link" aria-current={isCurrentPage(`${base}/stuff`) ? "page" : undefined}>stuff</a>
+          <a
+            href={withBase(base)}
+            class="nav-link"
+            aria-label="Home"
+            aria-current={isCurrentPage(withBase(base)) ? "page" : undefined}
+          >~/</a>
+          {
+            APP_ROUTES.map((route) => {
+              const href = withBase(base, route.slug);
+              return (
+                <a
+                  href={href}
+                  class="nav-link"
+                  aria-current={isCurrentPage(href) ? "page" : undefined}
+                >
+                  {route.label}
+                </a>
+              );
+            })
+          }
         </nav>
         <div class="header-controls">
-          <BackgroundToggle client:load />
+          <BackgroundToggle />
           <ThemeSwitcherAstro />
         </div>
       </header>
@@ -112,11 +148,17 @@ const isCurrentPage = (path: string) => currentPath === path.replace(/\/$/, "");
         font-size: 14px;
         color: var(--theme-text);
         text-decoration: none;
-        transition: color 0.2s ease;
+        transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
       }
 
-      .nav-link:hover,
-      .nav-link:focus {
+      @media (hover: hover) and (pointer: fine) {
+        .nav-link:hover {
+          background: var(--theme-focused-foreground);
+          color: var(--theme-background);
+        }
+      }
+
+      .nav-link:focus-visible {
         background: var(--theme-focused-foreground);
         color: var(--theme-background);
       }
@@ -134,66 +176,6 @@ const isCurrentPage = (path: string) => currentPath === path.replace(/\/$/, "");
 
       .main {
         flex: 1;
-      }
-
-      :global(.theme-switcher-dropdown) {
-        position: relative;
-        display: inline-block;
-      }
-
-      :global(.theme-switcher-button) {
-        background: transparent;
-        border: 1px solid var(--theme-border);
-        color: var(--theme-text);
-        padding: 8px 16px;
-        font-family: var(--font-family-mono);
-        font-size: 14px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        min-width: 150px;
-        text-align: left;
-      }
-
-      :global(.theme-switcher-button:hover) {
-        border-color: var(--theme-focused-foreground);
-        color: var(--theme-focused-foreground);
-      }
-
-      :global(.theme-dropdown) {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: var(--theme-background);
-        border: 1px solid var(--theme-border);
-        border-top: none;
-        z-index: 1000;
-        max-height: 200px;
-        overflow-y: auto;
-      }
-
-      :global(.theme-option) {
-        display: block;
-        width: 100%;
-        background: transparent;
-        border: none;
-        color: var(--theme-text);
-        padding: 8px 16px;
-        font-family: var(--font-family-mono);
-        font-size: 14px;
-        cursor: pointer;
-        text-align: left;
-        transition: all 0.2s ease;
-      }
-
-      :global(.theme-option:hover) {
-        background: var(--theme-surface);
-        color: var(--theme-focused-foreground);
-      }
-
-      :global(.theme-option.active) {
-        background: var(--theme-focused-background);
-        color: var(--theme-focused-foreground);
       }
     </style>
   </body>
